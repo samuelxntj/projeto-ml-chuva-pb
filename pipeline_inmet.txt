@@ -1,0 +1,298 @@
+==============================================================================
+ PROJETO ML - INMET/PB: VAI CHOVER AMANHÃ?
+ Pipeline de dados e funções de cada etapa
+==============================================================================
+
+PERGUNTA
+  Com as medições de HOJE de uma estação automática do INMET na Paraíba,
+  vai chover AMANHÃ nessa cidade?
+      0 = NÃO CHOVE (< 1 mm no dia)   |   1 = CHOVE (>= 1 mm no dia)
+  -> Classificação BINÁRIA
+  -> Cada linha do dataset final = (estação, dia)
+
+DADOS (dados_pb/, 63 CSVs = 9 estações x 2020..2026)
+  Arquivo: 8 linhas de metadados + cabeçalho na linha 9
+           sep=";", decimal=",", encoding="latin-1", ausentes = vazio ou -9999
+  Metadados (linhas 1-8)   REGIAO, UF, ESTACAO, CODIGO (WMO),
+                           LATITUDE, LONGITUDE, ALTITUDE, DATA DE FUNDACAO
+  Colunas horárias (nomes longos -> renomear para nomes curtos):
+    Data, Hora UTC                       "2020/01/01", "0000 UTC"
+    PRECIPITAÇÃO TOTAL, HORÁRIO (mm)     -> chuva      (base do rótulo!)
+    PRESSAO ... NIVEL DA ESTACAO (mB)    -> pressao
+    PRESSÃO MAX./MIN. NA HORA ANT.       -> pressao_max / pressao_min
+    RADIACAO GLOBAL (Kj/m²)              -> radiacao   (vazia à NOITE: normal)
+    TEMPERATURA DO AR - BULBO SECO       -> temp
+    TEMPERATURA DO PONTO DE ORVALHO      -> orvalho
+    TEMPERATURA MÁX./MÍN. NA HORA ANT.   -> temp_max / temp_min
+    UMIDADE RELATIVA DO AR, HORARIA (%)  -> umidade (+ umid_max / umid_min)
+    VENTO: DIREÇÃO, RAJADA, VELOCIDADE   -> vento_dir / rajada / vento_vel
+    Unnamed: 19                          coluna vazia (linhas terminam com ";")
+
+  Estações: A310 Areia · A313 Campina Grande · A320 João Pessoa · A321 Patos
+            A333 São Gonçalo · A334 Monteiro · A348 Cabaceiras
+            A352 Camaratuba · A373 Itaporanga
+
+
+==============================================================================
+ DESENHO DO PIPELINE
+==============================================================================
+
+[1] CARREGAMENTO
+    63 CSVs -> 1 DataFrame horário (+ estacao, lat, lon, alt)
+            |
+            v
+[2] QUALIDADE DOS DADOS
+    % de horas sem chuva por (estação, ano), valores impossíveis,
+    decidir quais estações/anos ficam
+            |
+            v
+[3] HORÁRIO -> DIÁRIO
+    UTC -> horário local (UTC-3), agregação por (estação, dia),
+    descartar dias com poucas horas válidas
+            |
+            v
+[4] RÓTULO (y)
+    chove_hoje = chuva_dia >= 1 mm
+    y = chove_hoje do DIA SEGUINTE (shift(-1) por estação, sem pular dias)
+            |
+            v
+[5] FEATURES (X)
+    medições do dia + variações (pressão hoje - ontem),
+    chuva acumulada 3 dias, amplitude térmica, sazonalidade, lat/lon/alt
+            |
+            v
+[6] DIVISÃO TEMPORAL
+    treino = 2020..2025   |   teste = 2026 (guardado até o fim)
+            |
+            v
+[7] ANÁLISE EXPLORATÓRIA (só no treino)
+    proporção de dias chuvosos (geral, por estação, por mês),
+    correlação -> cortar redundantes
+            |
+            v
+[8] PADRONIZAÇÃO
+    StandardScaler: fit no treino, transform em treino e teste
+            |
+     +------+------------------------+
+     |                               |
+     v                               v
+[9] REDE NEURAL (Keras)          [10] ÁRVORE DE DECISÃO
+    H pela dimensão VC +             árvore completa -> overfitting?
+    Regra de Ouro                    poda ccp_alpha com
+    saída sigmoid (1 neurônio)       validação cruzada (K-fold)
+    curva E_in x E_out por época     plot + importância das features
+     |                               |
+     +------+------------------------+
+            |
+            v
+[11] COMPARAÇÃO NO TESTE (2026) + ESCOLHA DO MODELO
+    acurácia, precisão, recall, F1, matriz de confusão 2x2
+    referências: "amanhã = hoje" e "nunca chove"; métricas por cidade
+            |
+            v
+[12] RELATÓRIO + APRESENTAÇÃO
+
+
+==============================================================================
+ FUNÇÕES DE CADA ETAPA
+==============================================================================
+
+------------------------------------------------------------------------------
+[1] CARREGAMENTO
+------------------------------------------------------------------------------
+  glob.glob("dados_pb/INMET_NE_PB_*.CSV")   lista dos 63 caminhos
+  os.path.basename(caminho)                 só o nome do arquivo (sem pasta)
+  nome.split("_")                           pedaços do nome -> código da estação
+  pd.read_csv(caminho, sep=";", decimal=",", encoding="latin-1",
+              skiprows=8, na_values=["-9999"])
+  pd.read_csv(caminho, sep=";", decimal=",", encoding="latin-1",
+              nrows=8, header=None)         só os METADADOS (lat, lon, alt)
+  df.rename(columns={...})                  nomes curtos
+  df.drop(columns=["Unnamed: 19"])          coluna vazia do fim
+  pd.concat(lista, ignore_index=True)       junta tudo
+
+  Data + hora -> um único datetime:
+    pd.to_datetime(df["Data"] + " " + df["Hora UTC"].str[:4],
+                   format="%Y/%m/%d %H%M")
+  (CONFERIR se o formato da data é igual em todos os anos.)
+
+------------------------------------------------------------------------------
+[2] QUALIDADE DOS DADOS
+------------------------------------------------------------------------------
+  df.shape, df.info(), df.describe()        visão geral (mín./máx. absurdos?)
+  df.isna().mean()                          % de ausentes por coluna
+  df.groupby(["estacao", "ano"])["chuva"].apply(lambda s: s.isna().mean())
+  .unstack()                                vira tabela estação x ano
+  df.duplicated(["estacao", "datahora"]).sum()   horas repetidas
+
+  Valores impossíveis a procurar:
+    chuva < 0 ou absurda numa hora (ex.: > 100 mm/h)
+    umidade fora de 0..100
+    temperatura fora da faixa plausível da PB
+    pressão = 0
+
+  DECISÃO: estação/ano com muitas horas sem leitura de chuva sai (ou fica
+  só para os anos bons). Registrar o critério no relatório.
+  Radiação vazia à noite NÃO é defeito -> não usar para medir qualidade.
+
+------------------------------------------------------------------------------
+[3] HORÁRIO -> DIÁRIO
+------------------------------------------------------------------------------
+  df["datahora"] - pd.Timedelta(hours=3)    UTC -> horário local
+  df["dia"] = df["datahora_local"].dt.date  (ou .dt.normalize())
+  df.groupby(["estacao", "dia"]).agg(
+      chuva_dia   = ("chuva", "sum"),
+      horas_chuva = ("chuva", "count"),      # horas com leitura válida
+      temp_max    = ("temp_max", "max"),
+      temp_min    = ("temp_min", "min"),
+      umid_media  = ("umidade", "mean"),
+      pressao_med = ("pressao", "mean"),
+      radiacao    = ("radiacao", "sum"),
+      vento_vel   = ("vento_vel", "mean"),
+      ...
+  )
+
+  CUIDADO: sum() de uma série só com NaN dá 0, e não NaN.
+  Um dia com o sensor parado viraria "não choveu".
+  Por isso existe a coluna horas_chuva: descartar dias com < 18 h válidas.
+
+------------------------------------------------------------------------------
+[4] RÓTULO (y)
+------------------------------------------------------------------------------
+  diario["chove_hoje"] = (diario["chuva_dia"] >= 1).astype(int)
+
+  Por estação, com o calendário completo (sem pular dias):
+    .set_index("dia").asfreq("D")             cria as linhas dos dias faltando (NaN)
+    .groupby("estacao")["chove_hoje"].shift(-1)   -> y = chove AMANHÃ
+    .dropna(subset=["y"])                      amanhã desconhecido -> sai
+
+  Por que reindexar? Se o dia 11 faltar, o shift(-1) no dia 10 pegaria
+  o dia 12 -> rótulo errado.
+
+  O rótulo usa SÓ a precipitação de amanhã. Nenhuma outra medição de
+  amanhã pode entrar no X (seria vazamento).
+
+------------------------------------------------------------------------------
+[5] FEATURES (X)
+------------------------------------------------------------------------------
+  Medições do dia (da etapa 3)
+  .groupby("estacao")[col].diff()              variação em relação a ontem
+                                               ex.: queda de pressão
+  .groupby("estacao")["chuva_dia"].transform(lambda s: s.rolling(3).sum())
+                                               chuva acumulada em 3 dias
+  temp_max - temp_min                          amplitude térmica
+  np.sin(2*np.pi*doy/365.25), np.cos(...)     sazonalidade
+                                               doy = .dt.day_of_year (pandas 4)
+  latitude, longitude, altitude                da estação (metadados)
+
+  Por que seno E cosseno? Com só o dia do ano, 31/12 (365) e 01/01 (1)
+  ficariam "longe", mas são vizinhos no clima.
+
+------------------------------------------------------------------------------
+[6] DIVISÃO TEMPORAL
+------------------------------------------------------------------------------
+  treino = df[df["dia"].dt.year <= 2025]
+  teste  = df[df["dia"].dt.year == 2026]
+  X_treino, y_treino / X_teste, y_teste       separar features e rótulo
+
+  NUNCA train_test_split aleatório: dias vizinhos são parecidos (vazamento)
+  e, no uso real, prevemos o futuro a partir do passado.
+  Informar N (linhas) e p (features) de cada conjunto no relatório.
+
+------------------------------------------------------------------------------
+[7] ANÁLISE EXPLORATÓRIA (só no treino)
+------------------------------------------------------------------------------
+  y_treino.value_counts(normalize=True)        % de dias chuvosos (DESBALANCEADO?)
+  treino.groupby("estacao")["y"].mean()        litoral x sertão
+  treino.groupby(treino["dia"].dt.month)["y"].mean()   estação chuvosa
+  treino[cols].corr()                          redundantes ENTRE SI (|r| > 0,9)
+  plt.imshow(corr) / sns.heatmap(corr)         mapa de correlação
+  treino.boxplot(column="umid_media", by="y")  a feature separa as classes?
+
+  Correlação baixa com o y NÃO elimina uma feature (a relação pode ser não
+  linear). Só cortamos as redundantes ENTRE SI.
+
+------------------------------------------------------------------------------
+[8] PADRONIZAÇÃO
+------------------------------------------------------------------------------
+  scaler = StandardScaler()
+  scaler.fit(X_treino)                         média e desvio SÓ do treino
+  scaler.transform(X_treino), scaler.transform(X_teste)
+
+  Por que padronização (e não normalização min-max)? Justificar no
+  relatório: outliers (chuva extrema), escalas diferentes (pressão ~ 1000,
+  umidade ~ 0..100) e a rede treina melhor com features centradas em 0.
+  (A árvore não precisa, mas não atrapalha.)
+
+------------------------------------------------------------------------------
+[9] REDE NEURAL (Keras)
+------------------------------------------------------------------------------
+  keras.Sequential([...])
+  layers.Input(shape=(p,))
+  layers.Dense(H, activation="relu")           camada oculta
+  layers.Dense(1, activation="sigmoid")        saída: probabilidade de chover
+  loss="binary_crossentropy"
+  model.fit(..., validation_split=... ou validation_data=...,
+            epochs=..., batch_size=...)        validação tirada do TREINO
+  history.history["loss"], ["val_loss"]        curva E_in x E_out por época
+  callbacks.EarlyStopping(patience=..., restore_best_weights=True)
+  (model.predict(X) >= 0.5).astype(int)        classe prevista
+  class_weight={0: ..., 1: ...}                se as classes forem desbalanceadas
+
+  Regra de Ouro (1 camada oculta, 1 saída):
+    d_VC ~ W = (p + 1)*H + (H + 1)    e    N_treino >= 10 * d_VC
+    -> resolver para H máximo; o Teorema da Aproximação Universal garante
+       que 1 camada oculta basta (em teoria)
+
+------------------------------------------------------------------------------
+[10] ÁRVORE DE DECISÃO
+------------------------------------------------------------------------------
+  DecisionTreeClassifier(random_state=...)    árvore completa
+  plot_tree(arvore, max_depth=3, feature_names=...)
+  arvore.score(X_treino, y_treino)             1 - E_in (deve dar ~100%)
+  cross_val_score / validação                  estimar E_out (sem usar o teste)
+  arvore.cost_complexity_pruning_path(X, y)    valores de alpha da poda
+  GridSearchCV(DecisionTreeClassifier(), {"ccp_alpha": alphas},
+               cv=K, scoring="f1")             K escolhido pelo tamanho do treino
+  arvore.feature_importances_                  quais medições mais pesam
+
+  K-fold em série temporal: TimeSeriesSplit(n_splits=K) respeita a ordem
+  do tempo (discutir no relatório se usar ou não).
+
+------------------------------------------------------------------------------
+[11] COMPARAÇÃO NO TESTE (2026) + ESCOLHA DO MODELO
+------------------------------------------------------------------------------
+  accuracy_score, precision_score, recall_score, f1_score
+  classification_report(y_teste, pred)
+  confusion_matrix(y_teste, pred) / ConfusionMatrixDisplay
+  Por cidade: teste.groupby("estacao") -> métricas de cada estação
+
+  Referências (o modelo precisa vencer):
+    - "nunca chove"   -> acurácia alta no sertão, recall = 0
+    - "amanhã = hoje" -> persistência (y_pred = chove_hoje)
+
+  Erros têm custos diferentes:
+    falso negativo = disse que não choveria e choveu (defesa civil)
+    falso positivo = disse que choveria e não choveu (agricultor espera à toa)
+
+
+==============================================================================
+ PRIMEIROS PASSOS (nesta ordem)
+==============================================================================
+  1. Loop glob + read_csv + coluna estacao + concat -> df horário
+  2. df["estacao"].value_counts()              9 estações, ~8.760 linhas/ano
+  3. Tabela % de chuva ausente por estação x ano -> decidir estações/anos
+  4. Ler lat/lon/alt dos metadados de cada estação
+
+
+==============================================================================
+ CUIDADOS
+==============================================================================
+  - Ordenar por (estação, data) antes de qualquer shift/diff/rolling.
+  - shift/diff/rolling SEMPRE dentro de cada estação (groupby), senão o
+    último dia de Areia vira "ontem" do primeiro dia de Campina Grande.
+  - sum() de NaN = 0: controlar horas válidas antes de dizer "não choveu".
+  - Scaler, escolha de features e de hiperparâmetros: SÓ com o treino.
+  - Teste (2026) só é usado no final, uma vez.
+  - Classes desbalanceadas: acurácia sozinha engana -> olhar recall e F1.
+==============================================================================

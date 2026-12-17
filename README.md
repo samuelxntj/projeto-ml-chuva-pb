@@ -64,6 +64,7 @@ Todas as estações são treinadas **juntas**: cada linha é um par (estação, 
 ```
 .
 ├── README.md
+├── pipeline_inmet.txt                  # roteiro do pipeline e funções de cada etapa
 ├── Projeto_da_disciplina_2026.2.pdf    # enunciado
 ├── aprendizagem_de_maquina.ipynb       # notebook principal
 └── dados_pb/                           # CSVs horários do INMET, 9 estações × 2020–2026
