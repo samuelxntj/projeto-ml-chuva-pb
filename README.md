@@ -84,7 +84,7 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Pergunta, dataset e pipeline definidos
 - [x] Dados de 2020–2026 baixados e organizados em `dados_pb/`
 - [x] Carregamento de todos os CSVs num único DataFrame
-- [ ] Tabela de qualidade por estação e ano → escolha das estações
+- [x] Qualidade dos dados: ausentes por estação e ano, dias aproveitáveis (≥ 18 h), valores impossíveis e critério de filtro
 - [ ] Agregação diária e criação do rótulo
 - [ ] Features e análise exploratória
 - [ ] Divisão treino/teste e padronização
