@@ -33,7 +33,7 @@ Dados abertos das **estações meteorológicas automáticas do INMET** (portal d
   pd.read_csv(caminho, sep=";", decimal=",", encoding="latin-1", skiprows=8, na_values=["-9999"])
   ```
 
-- **Qualidade (2025, % de horas sem leitura de chuva):** São Gonçalo 0,2% · Camaratuba 2% · Campina Grande 8% · Patos 13% · Monteiro 35% · João Pessoa 74% · Areia 79% · Cabaceiras 79% · Itaporanga 100%. Os outros anos ainda serão avaliados.
+- **Qualidade:** a fração de horas sem leitura de chuva varia muito por estação **e por ano** (só São Gonçalo é boa em todos os anos). Critério adotado: manter todas as estações e descartar **dias** com menos de 18 h de leitura válida de chuva (~12.900 dias válidos no treino, ~1.875 no teste).
 
 ## Divisão treino / teste
 
@@ -84,7 +84,7 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Pergunta, dataset e pipeline definidos
 - [x] Dados de 2020–2026 baixados e organizados em `dados_pb/`
 - [x] Carregamento de todos os CSVs num único DataFrame
-- [ ] Tabela de qualidade por estação e ano → escolha das estações
+- [x] Tabela de qualidade por estação e ano → critério: filtro por dia (≥ 18 h de leitura de chuva), sem descartar estações inteiras
 - [ ] Agregação diária e criação do rótulo
 - [ ] Features e análise exploratória
 - [ ] Divisão treino/teste e padronização
