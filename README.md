@@ -8,7 +8,7 @@ Professores: Bruno Jefferson de Sousa Pessoa e Gilberto Farias de Sousa Filho.
 Usando as medições de **hoje** de uma estação meteorológica da Paraíba, **vai chover amanhã** nessa cidade?
 
 - Classificação **binária**: `1` = amanhã terá precipitação diária ≥ 1 mm; `0` = não terá.
-- **Aplicações práticas:** planejamento agrícola no semiárido, defesa civil (alagamentos no litoral) e gestão de açudes.
+- **Usuário-alvo: o agricultor**, que decide quando plantar, irrigar ou adubar de acordo com a chuva esperada. Outras aplicações: defesa civil e gestão de açudes.
 
 ## Dados
 
@@ -83,7 +83,7 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 
 - [x] Pergunta, dataset e pipeline definidos
 - [x] Dados de 2020–2026 baixados e organizados em `dados_pb/`
-- [ ] Carregamento de todos os CSVs num único DataFrame
+- [x] Carregamento de todos os CSVs num único DataFrame
 - [ ] Tabela de qualidade por estação e ano → escolha das estações
 - [ ] Agregação diária e criação do rótulo
 - [ ] Features e análise exploratória
