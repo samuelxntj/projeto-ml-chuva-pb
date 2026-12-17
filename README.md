@@ -1,0 +1,93 @@
+# Vai chover amanhã? Previsão de chuva na Paraíba com Aprendizagem de Máquina
+
+Projeto da disciplina **Aprendizagem de Máquina**, Centro de Informática da UFPB, semestre 2026.2.
+Professores: Bruno Jefferson de Sousa Pessoa e Gilberto Farias de Sousa Filho.
+
+## Pergunta
+
+Usando as medições de **hoje** de uma estação meteorológica da Paraíba, **vai chover amanhã** nessa cidade?
+
+- Classificação **binária**: `1` = amanhã terá precipitação diária ≥ 1 mm; `0` = não terá.
+- **Aplicações práticas:** planejamento agrícola no semiárido, defesa civil (alagamentos no litoral) e gestão de açudes.
+
+## Dados
+
+Dados abertos das **estações meteorológicas automáticas do INMET** (portal de dados históricos), com leituras **horárias**.
+
+| Código | Estação | Região |
+|---|---|---|
+| A310 | Areia | Brejo |
+| A313 | Campina Grande | Agreste |
+| A320 | João Pessoa | Litoral |
+| A321 | Patos | Sertão |
+| A333 | São Gonçalo | Sertão |
+| A334 | Monteiro | Cariri |
+| A348 | Cabaceiras | Cariri |
+| A352 | Camaratuba | Litoral |
+| A373 | Itaporanga | Sertão |
+
+- **Período:** 01/01/2020 a 30/11/2026, com 63 arquivos (9 estações × 7 anos) em [`dados_pb/`](dados_pb/).
+- **Formato:** 8 linhas de metadados (UF, código, latitude, longitude, altitude…), cabeçalho na linha 9, separador `;`, vírgula decimal, codificação latin-1 e ausentes como vazio ou `-9999`.
+
+  ```python
+  pd.read_csv(caminho, sep=";", decimal=",", encoding="latin-1", skiprows=8, na_values=["-9999"])
+  ```
+
+- **Qualidade (2025, % de horas sem leitura de chuva):** São Gonçalo 0,2% · Camaratuba 2% · Campina Grande 8% · Patos 13% · Monteiro 35% · João Pessoa 74% · Areia 79% · Cabaceiras 79% · Itaporanga 100%. Os outros anos ainda serão avaliados.
+
+## Divisão treino / teste
+
+Divisão **temporal**:
+
+- **Treino:** 2020 a 2025;
+- **Teste:** 2026 (até 30/11), usado **só no final** para calcular as métricas.
+
+A divisão temporal imita o uso real (prever o futuro a partir do passado) e evita vazamento entre dias vizinhos, que são correlacionados.
+
+Todas as estações são treinadas **juntas**: cada linha é um par (estação, dia), e latitude, longitude e altitude entram como features. Isso aumenta o N disponível para a Regra de Ouro. No teste, as métricas também são analisadas **por cidade** (litoral × sertão).
+
+## Pipeline planejado
+
+1. **Carregamento:** `glob` + `read_csv` + coluna `estacao` + `pd.concat`.
+2. **Qualidade:** % de ausentes por estação e ano; descarte de estações e anos ruins e de valores impossíveis.
+3. **Horário → diário:** conversão de UTC para UTC−3; agregação por (estação, dia), com chuva somada e médias, máximas e mínimas das demais variáveis; descarte de dias com menos de 18 h de leitura válida de chuva.
+4. **Rótulo:** `chuva_dia ≥ 1 mm`, deslocado um dia (`shift(-1)`) dentro de cada estação, reindexando as datas para tratar dias faltando.
+5. **Features:** medições do dia, variação da pressão em relação a ontem, chuva acumulada em 3 dias, amplitude térmica, sazonalidade (seno e cosseno do dia do ano), lat/lon/alt.
+6. **Análise exploratória (só no treino):** taxa de dias chuvosos por mês e por estação; correlação, removendo apenas as features redundantes entre si (|r| > ~0,9).
+7. **Padronização:** `StandardScaler` ajustado **só no treino**.
+8. **Rede neural** (Keras): arquitetura definida pela dimensão VC e pela Regra de Ouro (N ≥ 10·d_VC), com W = (p+1)·H + (H+1); curvas de E_in × E_out por época; justificativa de batch size e número de épocas.
+9. **Árvore de decisão** (scikit-learn): árvore completa, E_in × E_out, e poda por Minimal Cost-Complexity (`ccp_alpha`) com validação cruzada K-fold.
+10. **Comparação no teste:** acurácia, precisão, recall, F1, matriz de confusão, referência ingênua ("amanhã = hoje") e métricas por cidade.
+
+## Estrutura do repositório
+
+```
+.
+├── README.md
+├── Projeto_da_disciplina_2026.2.pdf    # enunciado
+├── aprendizagem_de_maquina.ipynb       # notebook principal
+└── dados_pb/                           # CSVs horários do INMET, 9 estações × 2020–2026
+```
+
+## Ambiente
+
+Python 3.14 · pandas · NumPy · scikit-learn · Matplotlib · TensorFlow/Keras
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
+```
+
+## Andamento
+
+- [x] Pergunta, dataset e pipeline definidos
+- [x] Dados de 2020–2026 baixados e organizados em `dados_pb/`
+- [ ] Carregamento de todos os CSVs num único DataFrame
+- [ ] Tabela de qualidade por estação e ano → escolha das estações
+- [ ] Agregação diária e criação do rótulo
+- [ ] Features e análise exploratória
+- [ ] Divisão treino/teste e padronização
+- [ ] Rede neural
+- [ ] Árvore de decisão
+- [ ] Comparação final e escolha do modelo
+- [ ] Relatório
