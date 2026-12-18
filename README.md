@@ -35,6 +35,12 @@ Dados abertos das **estações meteorológicas automáticas do INMET** (portal d
 
 - **Qualidade:** a fração de horas sem leitura de chuva varia muito por estação **e por ano** (só São Gonçalo é boa em todos os anos). Critério adotado: manter todas as estações e descartar **dias** com menos de 18 h de leitura válida de chuva (~12.900 dias válidos no treino, ~1.875 no teste).
 
+## Métrica e custo dos erros
+
+A classe "chove" é minoria (~25% dos dias): um modelo que nunca prevê chuva acerta 74% no treino. Por isso a **acurácia sozinha engana**, e a métrica principal é o **F1** da classe "chove". Referências no treino: "nunca chove" F1 = 0; "amanhã = hoje" F1 ≈ 0,52 (o modelo precisa superar isso).
+
+Para o agricultor, nas decisões em que uma chuva de ≥ 1 mm importa (pulverizar, adubar, secar a colheita, irrigar), o **falso negativo** (ser pego de surpresa pela chuva) é o erro mais caro, então o **recall** pesa um pouco mais. No fim, o limiar de decisão é analisado numa curva precisão × recall. O modelo não serve para decidir o plantio, que depende de chuvas bem maiores.
+
 ## Divisão treino / teste
 
 Divisão **temporal**:
