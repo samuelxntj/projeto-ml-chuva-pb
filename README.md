@@ -94,7 +94,7 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Agregação diária e criação do rótulo (verificado: y sempre do dia seguinte da mesma estação; 24,8% de dias chuvosos)
 - [x] Features (com remoção das redundantes)
 - [x] Matriz X, vetor y e divisão treino/teste (com e sem umidade)
-- [ ] Análise exploratória (só no treino)
+- [x] Análise exploratória (só no treino): chuva por mês e região, persistência, boxplots por y
 - [ ] Padronização
 - [ ] Rede neural
 - [ ] Árvore de decisão
