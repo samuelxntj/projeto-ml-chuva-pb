@@ -88,7 +88,7 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 ## Andamento
 
 - [x] Pergunta, dataset e pipeline definidos
-- [x] Dados de 2020–2026 baixados e organizados em `dados_pb/`
+- [x] Dados de 2015–2026 baixados e organizados em `dados_pb/`
 - [x] Carregamento de todos os CSVs num único DataFrame
 - [x] Qualidade dos dados: ausentes por estação e ano, dias aproveitáveis (≥ 18 h), valores impossíveis e critério de filtro
 - [x] Agregação diária e criação do rótulo (verificado: y sempre do dia seguinte da mesma estação; 24,8% de dias chuvosos)
@@ -96,7 +96,7 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Matriz X, vetor y e divisão treino/teste (com e sem umidade)
 - [x] Análise exploratória (só no treino): chuva por mês e região, persistência, boxplots por y
 - [x] Padronização (StandardScaler ajustado só no treino; árvore usa os dados originais)
-- [ ] Rede neural
-- [ ] Árvore de decisão
-- [ ] Comparação final e escolha do modelo
-- [ ] Justificativas em markdown no notebook (não há relatório separado)
+- [x] Rede neural (1 camada oculta, H = 40 sigmoide; Regra de Ouro, batch, épocas pelo menor E_out, comparação de H, limiar pela validação)
+- [x] Árvore de decisão (árvore completa, poda por `ccp_alpha` com validação cruzada por ano, K = 10)
+- [x] Comparação final no teste (2025–2026): rede neural sem umidade, F1 = 0,557, contra 0,540 da árvore e 0,518 da persistência
+- [x] Justificativas em markdown no notebook (não há relatório separado)
