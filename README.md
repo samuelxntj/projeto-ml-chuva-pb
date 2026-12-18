@@ -26,7 +26,7 @@ Dados abertos das **estações meteorológicas automáticas do INMET** (portal d
 | A352 | Camaratuba | Litoral |
 | A373 | Itaporanga | Sertão |
 
-- **Período:** 01/01/2020 a 30/11/2026, com 63 arquivos (9 estações × 7 anos) em [`dados_pb/`](dados_pb/).
+- **Período:** 01/01/2015 a 30/11/2026, com 106 arquivos (9 estações × 12 anos; Itaporanga só existe desde 03/11/2017) em [`dados_pb/`](dados_pb/). Os arquivos até 2018 têm formato um pouco diferente (colunas de data/hora e metadados), padronizado na leitura.
 - **Formato:** 8 linhas de metadados (UF, código, latitude, longitude, altitude…), cabeçalho na linha 9, separador `;`, vírgula decimal, codificação latin-1 e ausentes como vazio ou `-9999`.
 
   ```python
@@ -45,10 +45,10 @@ Para o agricultor, nas decisões em que uma chuva de ≥ 1 mm importa (pulveriza
 
 Divisão **temporal**:
 
-- **Treino:** 2020 a 2025;
-- **Teste:** 2026 (até 30/11), usado **só no final** para calcular as métricas.
+- **Treino:** 2015 a 2024 (até 30/12/2024, porque o rótulo de 31/12/2024 já é a chuva de 01/01/2025);
+- **Teste:** 2025 + 2026 (até 30/11/2026), usado **só no final** para calcular as métricas.
 
-A divisão temporal imita o uso real (prever o futuro a partir do passado) e evita vazamento entre dias vizinhos, que são correlacionados.
+A divisão temporal imita o uso real (prever o futuro a partir do passado) e evita vazamento entre dias vizinhos, que são correlacionados. O teste usa dois anos porque só 2026 teria ~210–260 dias chuvosos, e o F1 variaria ±0,05 por puro acaso; com 2025 + 2026, ±0,03. Os anos 2015–2019 foram incluídos para repor o treino e dar mais variedade de clima (seca de 2012–2017, El Niño de 2015–2016).
 
 Todas as estações são treinadas **juntas**: cada linha é um par (estação, dia), e latitude, longitude e altitude entram como features. Isso aumenta o N disponível para a Regra de Ouro. No teste, as métricas também são analisadas **por cidade** (litoral × sertão).
 
@@ -73,7 +73,7 @@ Todas as estações são treinadas **juntas**: cada linha é um par (estação, 
 ├── pipeline_inmet.txt                  # roteiro do pipeline e funções de cada etapa
 ├── Projeto_da_disciplina_2026.2.pdf    # enunciado
 ├── aprendizagem_de_maquina.ipynb       # notebook principal
-└── dados_pb/                           # CSVs horários do INMET, 9 estações × 2020–2026
+└── dados_pb/                           # CSVs horários do INMET, 9 estações × 2015–2026
 ```
 
 ## Ambiente
