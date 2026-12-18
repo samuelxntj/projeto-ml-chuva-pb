@@ -84,9 +84,9 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Pergunta, dataset e pipeline definidos
 - [x] Dados de 2020–2026 baixados e organizados em `dados_pb/`
 - [x] Carregamento de todos os CSVs num único DataFrame
-- [x] Tabela de qualidade por estação e ano → critério: filtro por dia (≥ 18 h de leitura de chuva), sem descartar estações inteiras
-- [ ] Agregação diária e criação do rótulo
-- [ ] Features e análise exploratória
+- [x] Qualidade dos dados: ausentes por estação e ano, dias aproveitáveis (≥ 18 h), valores impossíveis e critério de filtro
+- [x] Agregação diária e criação do rótulo (verificado: y sempre do dia seguinte da mesma estação; 24,8% de dias chuvosos)
+- [ ] Features e análise exploratória (features criadas; falta a análise exploratória)
 - [ ] Divisão treino/teste e padronização
 - [ ] Rede neural
 - [ ] Árvore de decisão
