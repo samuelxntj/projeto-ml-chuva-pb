@@ -92,8 +92,10 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Carregamento de todos os CSVs num único DataFrame
 - [x] Qualidade dos dados: ausentes por estação e ano, dias aproveitáveis (≥ 18 h), valores impossíveis e critério de filtro
 - [x] Agregação diária e criação do rótulo (verificado: y sempre do dia seguinte da mesma estação; 24,8% de dias chuvosos)
-- [ ] Features e análise exploratória (features criadas; falta a análise exploratória)
-- [ ] Divisão treino/teste e padronização
+- [x] Features (com remoção das redundantes)
+- [x] Matriz X, vetor y e divisão treino/teste (com e sem umidade)
+- [ ] Análise exploratória (só no treino)
+- [ ] Padronização
 - [ ] Rede neural
 - [ ] Árvore de decisão
 - [ ] Comparação final e escolha do modelo
