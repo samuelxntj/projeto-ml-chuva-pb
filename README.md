@@ -95,8 +95,8 @@ pip install pandas numpy scikit-learn matplotlib tensorflow jupyter
 - [x] Features (com remoção das redundantes)
 - [x] Matriz X, vetor y e divisão treino/teste (com e sem umidade)
 - [x] Análise exploratória (só no treino): chuva por mês e região, persistência, boxplots por y
-- [ ] Padronização
+- [x] Padronização (StandardScaler ajustado só no treino; árvore usa os dados originais)
 - [ ] Rede neural
 - [ ] Árvore de decisão
 - [ ] Comparação final e escolha do modelo
-- [ ] Relatório
+- [ ] Justificativas em markdown no notebook (não há relatório separado)
